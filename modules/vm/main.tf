@@ -1,13 +1,23 @@
+# -----------------------------------------------------------------------------
+# modules/vm — Application server in a private subnet
+# -----------------------------------------------------------------------------
+# - Deployed in a private subnet with no direct internet access.
+# - Security group allows SSH ONLY from the bastion security group
+#   (NOT 0.0.0.0/0) — enforced by referencing var.bastion_sg_id.
+# - HTTP/HTTPS open to 0.0.0.0/0 so the nginx demo page is reachable.
+# - IAM role with AmazonSSMManagedInstanceCore enables Session Manager
+#   access from the AWS console, even from a private subnet.
+# - user_data installs nginx idempotently (checks if already installed first).
+# -----------------------------------------------------------------------------
+
 resource "aws_security_group" "vm_sg" {
   name_prefix = "${var.name_prefix}-sg-"
-  description = "Security Group for ${var.name_prefix}"
+  description = "Security group for private VM — SSH from bastion only, HTTP/S from anywhere"
   vpc_id      = var.vpc_id
 
   tags = merge(
     var.tags,
-    {
-      Name = "${var.name_prefix}-sg"
-    }
+    { Name = "${var.name_prefix}-sg" }
   )
 
   lifecycle {
@@ -15,37 +25,88 @@ resource "aws_security_group" "vm_sg" {
   }
 }
 
-resource "aws_vpc_security_group_ingress_rule" "allow_ssh" {
+resource "aws_vpc_security_group_ingress_rule" "allow_ssh_from_bastion" {
+  security_group_id            = aws_security_group.vm_sg.id
+  referenced_security_group_id = var.bastion_sg_id
+  from_port                    = 22
+  ip_protocol                  = "tcp"
+  to_port                      = 22
+  description                  = "Allow SSH only from bastion host"
+}
+
+resource "aws_vpc_security_group_ingress_rule" "allow_http" {
   security_group_id = aws_security_group.vm_sg.id
   cidr_ipv4         = "0.0.0.0/0"
-  from_port         = 22
+  from_port         = 80
   ip_protocol       = "tcp"
-  to_port           = 22
-  description       = "Allow SSH access"
+  to_port           = 80
+  description       = "Allow HTTP for nginx demo"
+}
+
+resource "aws_vpc_security_group_ingress_rule" "allow_https" {
+  security_group_id = aws_security_group.vm_sg.id
+  cidr_ipv4         = "0.0.0.0/0"
+  from_port         = 443
+  ip_protocol       = "tcp"
+  to_port           = 443
+  description       = "Allow HTTPS for nginx demo"
 }
 
 resource "aws_vpc_security_group_egress_rule" "allow_all_outbound" {
   security_group_id = aws_security_group.vm_sg.id
   cidr_ipv4         = "0.0.0.0/0"
-  ip_protocol       = "-1" # semantically equivalent to all ports
-  description       = "Allow all outbound traffic"
+  ip_protocol       = "-1"
+  description       = "Allow all outbound"
+}
+
+# IAM role for SSM Session Manager (works from private subnets via VPC endpoint)
+data "aws_iam_policy_document" "vm_assume_role" {
+  statement {
+    sid     = "VmAssumeRole"
+    effect  = "Allow"
+    actions = ["sts:AssumeRole"]
+
+    principals {
+      type        = "Service"
+      identifiers = ["ec2.amazonaws.com"]
+    }
+  }
+}
+
+resource "aws_iam_role" "vm" {
+  name               = "${var.name_prefix}-ssm-role"
+  assume_role_policy = data.aws_iam_policy_document.vm_assume_role.json
+
+  tags = merge(
+    var.tags,
+    { Name = "${var.name_prefix}-ssm-role" }
+  )
+}
+
+resource "aws_iam_role_policy_attachment" "vm_ssm" {
+  role       = aws_iam_role.vm.name
+  policy_arn = "arn:aws:iam::aws:policy/AmazonSSMManagedInstanceCore"
+}
+
+resource "aws_iam_instance_profile" "vm" {
+  name = "${var.name_prefix}-profile"
+  role = aws_iam_role.vm.name
+
+  tags = merge(
+    var.tags,
+    { Name = "${var.name_prefix}-profile" }
+  )
 }
 
 resource "aws_instance" "this" {
   ami           = var.ami_id
   instance_type = var.instance_type
-  subnet_id     = var.subnet_id
+  subnet_id     = var.private_subnet_id
 
   vpc_security_group_ids = concat([aws_security_group.vm_sg.id], var.extra_security_group_ids)
+  iam_instance_profile   = aws_iam_instance_profile.vm.name
 
   user_data = var.user_data
-
-  tags = merge(
-    var.tags,
-    {
-      Name = "${var.name_prefix}-vm"
-    }
-  )
 
   root_block_device {
     volume_size = var.root_volume_size
@@ -53,9 +114,12 @@ resource "aws_instance" "this" {
     encrypted   = true
     tags = merge(
       var.tags,
-      {
-        Name = "${var.name_prefix}-root-volume"
-      }
+      { Name = "${var.name_prefix}-root-volume" }
     )
   }
+
+  tags = merge(
+    var.tags,
+    { Name = "${var.name_prefix}" }
+  )
 }

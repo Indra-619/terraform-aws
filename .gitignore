@@ -1,0 +1,49 @@
+# Terraform
+.terraform/
+.terraform.lock.hcl
+*.tfstate
+*.tfstate.*
+*.tfplan
+crash.log
+crash.*.log
+override.tf
+override.tf.json
+*_override.tf
+*_override.tf.json
+.conflict.*
+*.reg.tf
+*.backup
+
+# dotfiles
+.env
+.env.local
+
+# CLI override files
+terraform.rc
+terraform.rc.local
+
+# Logs
+*.log
+
+# Sensitive files (bolt/best effort — never commit real credentials)
+*.pem
+*.key
+credentials.tf
+secrets.tf
+
+# Node (if any JS tooling sneaks in)
+node_modules/
+
+# macOS
+.DS_Store
+*/.DS_Store
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+*.sublime-*
+
+# OS
+Thumbs.db

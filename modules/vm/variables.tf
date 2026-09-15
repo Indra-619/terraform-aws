@@ -1,5 +1,5 @@
 variable "name_prefix" {
-  description = "Prefix for resource names"
+  description = "Prefix for VM resource names"
   type        = string
 }
 
@@ -15,35 +15,34 @@ variable "instance_type" {
 }
 
 variable "vpc_id" {
-  description = "ID of the VPC"
+  description = "VPC ID"
   type        = string
 }
 
-variable "subnet_id" {
-  description = "ID of the subnet to place the instance in"
+variable "private_subnet_id" {
+  description = "Private subnet ID for the VM"
+  type        = string
+}
+
+variable "bastion_sg_id" {
+  description = "Bastion security group ID — VM SG will allow SSH only from here"
   type        = string
 }
 
 variable "extra_security_group_ids" {
-  description = "List of additional security group IDs"
+  description = "Additional security group IDs to attach to the instance"
   type        = list(string)
   default     = []
 }
 
-variable "user_data" {
-  description = "User data script to run on instance start"
-  type        = string
-  default     = null
-}
-
 variable "root_volume_size" {
-  description = "Size of the root volume in GB"
+  description = "Root volume size in GB"
   type        = number
   default     = 20
 }
 
 variable "root_volume_type" {
-  description = "Type of the root volume"
+  description = "Root volume type (e.g. gp3)"
   type        = string
   default     = "gp3"
 }
@@ -52,4 +51,22 @@ variable "tags" {
   description = "Map of tags to apply to resources"
   type        = map(string)
   default     = {}
+}
+
+variable "user_data" {
+  description = <<-EOT
+    User data script. Default installs and starts nginx idempotently:
+    skips apt-get if nginx is already installed.
+  EOT
+  type        = string
+  default     = <<-EOF
+              #!/bin/bash
+              set -e
+              if ! dpkg -l nginx >/dev/null 2>&1; then
+                apt-get update -y
+                apt-get install -y nginx
+              fi
+              systemctl enable nginx 2>/dev/null || true
+              systemctl start nginx  2>/dev/null || true
+              EOF
 }

@@ -1,0 +1,55 @@
+# ============================================================
+# terraform-aws — Variable Overrides
+# ============================================================
+# COPY this file to terraform.tfvars and fill in your values.
+# terraform.tfvars is gitignored — never commit secrets.
+# ============================================================
+
+# REQUIRED — must be provided (no defaults)
+project_name  = "my-project"
+environment   = "dev" # dev | staging | production
+
+# Optional — defaults shown below
+aws_region      = "us-east-1"
+create_vpc      = false
+availability_zone = "a"
+
+# --------------------------------------------------
+# Existing VPC lookup (used when create_vpc = false)
+# Tag your VPC and subnets accordingly before running.
+# --------------------------------------------------
+# vpc_tags = { Environment = "dev" }
+# public_subnet_tags  = { Environment = "dev", Network = "public" }
+# private_subnet_tags = { Environment = "dev", Network = "private" }
+
+# --------------------------------------------------
+# Bastion host
+# Default: t3.micro (change for production)
+# --------------------------------------------------
+bastion_instance_type = "t3.micro"
+
+# --------------------------------------------------
+# Application VM
+# Default: t3.micro (change for production)
+# --------------------------------------------------
+vm_instance_type = "t3.micro"
+
+# --------------------------------------------------
+# Root volume size (GB)
+# --------------------------------------------------
+root_volume_size = 20
+
+# --------------------------------------------------
+# Extra security group IDs to attach to the VM
+# (e.g. RDS SG, internal services)
+# --------------------------------------------------
+# extra_security_group_ids = []
+
+# --------------------------------------------------
+# Optional user data (base64-encoded on boot)
+# Place your shell script here.
+# --------------------------------------------------
+# user_data = <<-EOF
+# #!/bin/bash
+# echo "Hello from user_data" > /var/www/html/index.html
+# EOF

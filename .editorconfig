@@ -1,0 +1,35 @@
+# ============================================================
+# .editorconfig — Consistent formatting across editors
+# https://editorconfig.org
+# ============================================================
+# VS Code: install "EditorConfig for VS Code" extension
+# JetBrains: built-in support
+# ============================================================
+
+root = true
+
+[*]
+charset             = utf-8
+end_of_line         = lf
+insert_final_newline = true
+trim_trailing_whitespace = true
+
+[*.{tf,tfvars,hcl}]
+indent_style        = spaces
+indent_size         = 2
+
+[*.{sh,bash}]
+indent_style        = spaces
+indent_size         = 2
+
+[*.{yml,yaml}]
+indent_style        = spaces
+indent_size         = 2
+
+[*.md]
+trim_trailing_whitespace = false
+indent_style        = spaces
+indent_size         = 2
+
+[Makefile]
+indent_style        = tab

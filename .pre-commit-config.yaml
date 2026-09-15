@@ -1,0 +1,56 @@
+# ============================================================
+# .pre-commit-config.yaml
+# https://pre-commit.com
+# Install:  pip install pre-commit && pre-commit install
+# Run:       pre-commit run --all-files
+# ============================================================
+
+repos:
+  # Terraform format + validate
+  - repo: https://github.com/antonbabenko/pre-commit-terraform
+    rev: v1.92.0
+    hooks:
+      - id: terraform_fmt
+      - id: terraform_validate
+        args:
+          - --args=-var-file=tfvars/example.tfvars
+          - --args=--hcl2=true
+
+  # TFLint — static analysis
+  - repo: https://github.com/terraform-linters/tflint
+    rev: v0.51.0
+    hooks:
+      - id: tflint
+        args:
+          - --config=.tflint.hcl
+
+  # tfsec — security scanning
+  - repo: https://github.com/antonbabenko/pre-commit-terraform
+    rev: v1.92.0
+    hooks:
+      - id: terraform_tfsec
+
+  # checkov — compliance / IaC scanning
+  - repo: https://github.com/antonbabenko/pre-commit-terraform
+    rev: v1.92.0
+    hooks:
+      - id: terraform_checkov
+
+  # Detect secrets committed (git secrets / TruffleHog patterns)
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v5.0.0
+    hooks:
+      - id: detect-secrets
+        args:
+          - --baseline=.secrets.baseline
+
+  # Trim trailing whitespace + ensure newline at EOF
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v5.0.0
+    hooks:
+      - id: trailing-whitespace
+        args: [--markdown-linebreak-spaces=1]
+      - id: end-of-file-fixer
+      - id: check-yaml
+      - id: check-added-large-files
+        args: ['--maxkb=5120']

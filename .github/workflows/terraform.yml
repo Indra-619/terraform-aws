@@ -37,10 +37,15 @@ jobs:
         run: terraform validate
 
       - name: TFLint
-        uses: terraform-linters/tflint-action@v2
+        uses: terraform-linters/setup-tflint@v4
         with:
-          conf_path: .tflint.hcl
-          args: --recursive
+          version: 0.54.0
+
+      - name: TFLint init
+        run: tflint --init --config .tflint.hcl
+
+      - name: Run TFLint
+        run: tflint --config .tflint.hcl
 
   # -------------------------------------------
   # Job 2: Security scan (no deploy, read-only)
@@ -56,6 +61,7 @@ jobs:
         uses: aquasecurity/tfsec-action@v1
         with:
           soft_fail: true
+          format: sarif
 
       - name: Run Trivy on Terraform files
         uses: aquasecurity/trivy-action@master

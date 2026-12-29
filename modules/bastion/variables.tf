@@ -52,3 +52,9 @@ variable "ssh_ingress_cidrs" {
   type        = list(string)
   default     = []
 }
+
+variable "key_name" {
+  description = "Existing EC2 key pair name. Null means no SSH key"
+  type        = string
+  default     = null
+}

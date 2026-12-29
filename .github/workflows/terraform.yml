@@ -38,12 +38,17 @@ jobs:
       - name: Terraform validate
         run: terraform validate
 
+      - name: Terraform test (mocked provider, no AWS access)
+        run: terraform test
+
       - name: TFLint
         uses: terraform-linters/setup-tflint@v4
         with:
           version: 0.54.0
 
       - name: TFLint init
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
         run: tflint --init --config .tflint.hcl
 
       - name: Run TFLint
@@ -72,6 +77,7 @@ jobs:
           format: 'sarif'
           output: 'trivy-results.sarif'
           severity: 'CRITICAL,HIGH'
+          limit-severities-for-sarif: true
           exit-code: '1'
           skip-dirs: '.git,docs,scripts'
 

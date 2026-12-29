@@ -32,8 +32,11 @@ variable "bastion_ssh_cidrs" {
   default     = []
 
   validation {
-    condition     = !contains(var.bastion_ssh_cidrs, "0.0.0.0/0")
-    error_message = "Do not open SSH to 0.0.0.0/0."
+    condition = alltrue([
+      for c in var.bastion_ssh_cidrs :
+      can(cidrhost(c, 0)) && try(tonumber(split("/", c)[1]) >= 16, false)
+    ])
+    error_message = "Each SSH CIDR must be valid and no wider than /16."
   }
 }
 
@@ -47,4 +50,10 @@ variable "enable_nat_gateway" {
   description = "Create a NAT Gateway for the private subnet (only when create_vpc = true). Billed by AWS"
   type        = bool
   default     = false
+}
+
+variable "key_name" {
+  description = "Existing EC2 key pair name for SSH. Null means SSM only"
+  type        = string
+  default     = null
 }

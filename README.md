@@ -72,7 +72,7 @@ aws ssm start-session --target <bastion-instance-id>
 aws ssm start-session --target <vm-instance-id>
 ```
 
-**SSH (optional):** set `bastion_ssh_cidrs` to your own IP. No key pair is configured, so add `key_name` to the instances or use EC2 Instance Connect.
+**SSH (optional):** set `bastion_ssh_cidrs` to your own IP. Each range must be /16 or narrower. Set `key_name` to an existing key pair, or use EC2 Instance Connect for the bastion.
 
 > A new VPC needs `enable_nat_gateway = true` (billed by AWS) for Session Manager on the private VM and for the nginx install.
 
@@ -88,6 +88,7 @@ aws ssm start-session --target <vm-instance-id>
 | `bastion_ssh_cidrs` | CIDRs allowed to SSH to the bastion | `[]` |
 | `web_ingress_cidrs` | CIDRs allowed to reach HTTP/S on the VM | `[]` |
 | `enable_nat_gateway` | NAT Gateway for the private subnet (new VPC only) | `false` |
+| `key_name` | Existing EC2 key pair for SSH | `null` |
 
 ## Key security notes
 
@@ -95,8 +96,8 @@ aws ssm start-session --target <vm-instance-id>
 - **IMDSv2 required** on both instances.
 - **VM has no public IP**: The private subnet has no IGW route.
 - **Session Manager**: IAM roles with `AmazonSSMManagedInstanceCore` let you access
-  instances via the AWS Console browser-based terminal, even from private subnets.
-  No SSH key distribution required.
+  instances via the AWS Console browser-based terminal, with no SSH key. On a new VPC the
+  private VM needs `enable_nat_gateway = true` for this.
 - **Root volumes encrypted**: All root volumes use `gp3` with encryption at rest.
 
 ## Production readiness checklist

@@ -56,11 +56,28 @@ resource "aws_vpc_security_group_ingress_rule" "allow_https" {
   description       = "Allow HTTPS from an approved CIDR"
 }
 
-resource "aws_vpc_security_group_egress_rule" "allow_all_outbound" {
+# Outbound web access is required for package installs and the SSM endpoints,
+# whose addresses are not fixed.
+#trivy:ignore:AWS-0104
+resource "aws_vpc_security_group_egress_rule" "allow_web_outbound" {
+  for_each = toset(["80", "443"])
+
   security_group_id = aws_security_group.vm_sg.id
   cidr_ipv4         = "0.0.0.0/0"
-  ip_protocol       = "-1"
-  description       = "Allow all outbound"
+  from_port         = tonumber(each.value)
+  ip_protocol       = "tcp"
+  to_port           = tonumber(each.value)
+  description       = "Allow outbound port ${each.value}"
+}
+
+# Egress on the bastion side for SSH to this VM
+resource "aws_vpc_security_group_egress_rule" "bastion_to_vm_ssh" {
+  security_group_id            = var.bastion_sg_id
+  referenced_security_group_id = aws_security_group.vm_sg.id
+  from_port                    = 22
+  ip_protocol                  = "tcp"
+  to_port                      = 22
+  description                  = "Allow SSH from bastion to the VM"
 }
 
 # IAM role for SSM Session Manager (works from private subnets via VPC endpoint)
@@ -113,6 +130,8 @@ resource "aws_instance" "this" {
   iam_instance_profile   = aws_iam_instance_profile.vm.name
 
   user_data = var.user_data
+
+  key_name = var.key_name
 
   metadata_options {
     http_endpoint = "enabled"

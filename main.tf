@@ -73,6 +73,7 @@ module "bastion" {
   tags             = local.common_tags
 
   ssh_ingress_cidrs = var.bastion_ssh_cidrs
+  key_name          = var.key_name
 }
 
 # Private VM — sits in the private subnet, SSH only from bastion.
@@ -91,4 +92,5 @@ module "vm" {
   root_volume_type         = "gp3"
   tags                     = local.common_tags
   web_ingress_cidrs        = var.web_ingress_cidrs
+  key_name                 = var.key_name
 }

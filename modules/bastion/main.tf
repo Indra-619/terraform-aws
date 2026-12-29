@@ -11,7 +11,7 @@
 
 resource "aws_security_group" "bastion_sg" {
   name_prefix = "${var.name_prefix}-sg-"
-  description = "Security group for bastion host — SSM access, optional SSH from allowed CIDRs"
+  description = "Security group for bastion host - SSM access, optional SSH from allowed CIDRs"
   vpc_id      = var.vpc_id
 
   tags = merge(

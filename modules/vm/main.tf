@@ -12,7 +12,7 @@
 
 resource "aws_security_group" "vm_sg" {
   name_prefix = "${var.name_prefix}-sg-"
-  description = "Security group for private VM — SSH from bastion only, HTTP/S from allowed CIDRs"
+  description = "Security group for private VM - SSH from bastion only, HTTP/S from allowed CIDRs"
   vpc_id      = var.vpc_id
 
   tags = merge(

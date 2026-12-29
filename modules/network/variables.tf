@@ -18,3 +18,9 @@ variable "availability_zone" {
   type        = string
   default     = "a"
 }
+
+variable "enable_nat_gateway" {
+  description = "Create a NAT Gateway so the private subnet has outbound internet access"
+  type        = bool
+  default     = false
+}

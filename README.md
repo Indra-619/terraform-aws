@@ -12,7 +12,7 @@
 | Component | Description |
 |---|---|
 | **VPC** (optional) | `/16` VPC with `/24` public and `/24` private subnets in one AZ, plus IGW and route tables. Skipped if `create_vpc = false`. |
-| **Bastion** | `t3.micro` in the public subnet. SSH from `0.0.0.0/0` (intentional — it's the entry point). IAM role with `AmazonSSMManagedInstanceCore` so you can connect via Session Manager (no SSH key needed). |
+| **Bastion** | `t3.micro` in the public subnet. No inbound SSH by default. IAM role with `AmazonSSMManagedInstanceCore` so you can connect via Session Manager (no SSH key needed). |
 | **VM** | `t3.micro` in the private subnet. SSH **only from the bastion SG**. IAM role with `AmazonSSMManagedInstanceCore`. Idempotent `nginx` user_data. |
 
 ## Project structure
@@ -72,15 +72,9 @@ aws ssm start-session --target <bastion-instance-id>
 aws ssm start-session --target <vm-instance-id>
 ```
 
-**SSH via bastion:**
+**SSH (optional):** set `bastion_ssh_cidrs` to your own IP. No key pair is configured, so add `key_name` to the instances or use EC2 Instance Connect.
 
-```bash
-# From bastion output
-ssh -A ubuntu@<bastion-public-ip>
-
-# From bastion to VM (SSH only from bastion SG)
-ssh ubuntu@<vm-private-ip>
-```
+> A new VPC needs `enable_nat_gateway = true` (billed by AWS) for Session Manager on the private VM and for the nginx install.
 
 ## Required variables
 
@@ -91,11 +85,14 @@ ssh ubuntu@<vm-private-ip>
 | `aws_region` | AWS region | `us-east-1` |
 | `create_vpc` | Create a new VPC? | `false` |
 | `availability_zone` | AZ suffix (e.g. `a` for `us-east-1a`) | `a` |
+| `bastion_ssh_cidrs` | CIDRs allowed to SSH to the bastion | `[]` |
+| `web_ingress_cidrs` | CIDRs allowed to reach HTTP/S on the VM | `[]` |
+| `enable_nat_gateway` | NAT Gateway for the private subnet (new VPC only) | `false` |
 
 ## Key security notes
 
-- **Bastion SSH `0.0.0.0/0`**: This is intentional and appropriate for a bastion host.
-  The actual application server (VM) accepts SSH **only from the bastion SG**.
+- **No open ports by default**: SSH to the bastion and HTTP/S to the VM need explicit CIDRs (`bastion_ssh_cidrs`, `web_ingress_cidrs`).
+- **IMDSv2 required** on both instances.
 - **VM has no public IP**: The private subnet has no IGW route.
 - **Session Manager**: IAM roles with `AmazonSSMManagedInstanceCore` let you access
   instances via the AWS Console browser-based terminal, even from private subnets.
@@ -105,9 +102,8 @@ ssh ubuntu@<vm-private-ip>
 ## Production readiness checklist
 
 - [ ] Replace default `t3.micro` with an appropriate instance type
-- [ ] Use an AWS-predefined SG or restrict the bastion SSH CIDR further
 - [ ] Enable VPC Flow Logs on the created VPC
-- [ ] Add a NAT Gateway for private-subnet outbound internet access
+- [ ] Enable `enable_nat_gateway` if the private subnet needs outbound internet access
 - [ ] Store secrets in AWS Secrets Manager or Parameter Store, not in user_data
 - [ ] Enable GuardDuty and Security Hub
 - [ ] Configure AWS Backup for root and data volumes

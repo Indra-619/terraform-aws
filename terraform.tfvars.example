@@ -53,3 +53,10 @@ root_volume_size = 20
 # #!/bin/bash
 # echo "Hello from user_data" > /var/www/html/index.html
 # EOF
+
+# --------------------------------------------------
+# Network access (everything is closed by default)
+# --------------------------------------------------
+# bastion_ssh_cidrs  = ["203.0.113.10/32"]
+# web_ingress_cidrs  = ["10.0.0.0/16"]
+# enable_nat_gateway = true # billed by AWS; needed for nginx install and SSM on a new VPC

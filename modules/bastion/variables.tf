@@ -46,3 +46,9 @@ variable "user_data" {
               systemctl start amazon-ssm-agent  2>/dev/null || true
               EOF
 }
+
+variable "ssh_ingress_cidrs" {
+  description = "CIDRs allowed to SSH to the bastion. Empty means no SSH from outside"
+  type        = list(string)
+  default     = []
+}

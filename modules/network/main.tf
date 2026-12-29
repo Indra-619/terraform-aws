@@ -79,7 +79,7 @@ resource "aws_route_table" "private" {
   vpc_id = aws_vpc.this.id
 
   # No IGW route — instances here are private by design.
-  # Optionally add a NAT Gateway later for outbound internet access.
+  # Set enable_nat_gateway = true for outbound internet access.
 
   tags = {
     Name        = "${var.project_name}-${var.environment}-rt-private"
@@ -90,6 +90,37 @@ resource "aws_route_table" "private" {
 resource "aws_route_table_association" "private" {
   subnet_id      = aws_subnet.private.id
   route_table_id = aws_route_table.private.id
+}
+
+# Optional outbound access for the private subnet (billed by AWS)
+resource "aws_eip" "nat" {
+  count  = var.enable_nat_gateway ? 1 : 0
+  domain = "vpc"
+
+  tags = {
+    Name        = "${var.project_name}-${var.environment}-eip-nat"
+    Environment = var.environment
+  }
+}
+
+resource "aws_nat_gateway" "this" {
+  count         = var.enable_nat_gateway ? 1 : 0
+  allocation_id = aws_eip.nat[0].id
+  subnet_id     = aws_subnet.public.id
+
+  tags = {
+    Name        = "${var.project_name}-${var.environment}-nat"
+    Environment = var.environment
+  }
+
+  depends_on = [aws_internet_gateway.this, aws_route_table_association.public]
+}
+
+resource "aws_route" "private_nat" {
+  count                  = var.enable_nat_gateway ? 1 : 0
+  route_table_id         = aws_route_table.private.id
+  destination_cidr_block = "0.0.0.0/0"
+  nat_gateway_id         = aws_nat_gateway.this[0].id
 }
 
 # Canonical Ubuntu 22.04 LTS AMI via SSM Parameter Store — works in every region

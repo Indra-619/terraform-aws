@@ -18,21 +18,21 @@
 #     --billing-mode PAY_PER_REQUEST
 # -----------------------------------------------------------------------------
 
-terraform {
-  backend "s3" {
-    # REPLACE with your S3 bucket name
-    # bucket = "your-terraform-state-bucket"
+# terraform {
+#   backend "s3" {
+#     # REPLACE with your S3 bucket name
+#     # bucket = "your-terraform-state-bucket"
 
-    # REPLACE with the key prefix inside the bucket (e.g. "terraform.tfstate")
-    # key = "terraform.tfstate"
+#     # REPLACE with the key prefix inside the bucket (e.g. "terraform.tfstate")
+#     # key = "terraform.tfstate"
 
-    # REPLACE with your AWS region
-    # region = "us-east-1"
+#     # REPLACE with your AWS region
+#     # region = "us-east-1"
 
-    # Enable state locking via DynamoDB
-    # dynamodb_table = "terraform-aws-locks"
+#     # Enable state locking via DynamoDB
+#     # dynamodb_table = "terraform-aws-locks"
 
-    # Recommended: encrypt state at rest
-    # encrypt = true
-  }
-}
+#     # Recommended: encrypt state at rest
+#     # encrypt = true
+#   }
+# }

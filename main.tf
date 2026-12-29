@@ -18,17 +18,17 @@ data "aws_caller_identity" "current" {}
 
 locals {
   vpc_data = var.create_vpc ? {
-    vpc_id            = module.network.vpc_id
-    public_subnet_id  = module.network.public_subnet_id
-    private_subnet_id = module.network.private_subnet_id
-    ami_id            = module.network.ami_id
-    availability_zone = module.network.availability_zone
+    vpc_id            = module.network[0].vpc_id
+    public_subnet_id  = module.network[0].public_subnet_id
+    private_subnet_id = module.network[0].private_subnet_id
+    ami_id            = module.network[0].ami_id
+    availability_zone = module.network[0].availability_zone
     } : {
-    vpc_id            = module.vpc.vpc_id
-    public_subnet_id  = module.vpc.public_subnet_id
-    private_subnet_id = module.vpc.private_subnet_id
-    ami_id            = module.vpc.ami_id
-    availability_zone = module.vpc.availability_zone
+    vpc_id            = module.vpc[0].vpc_id
+    public_subnet_id  = module.vpc[0].public_subnet_id
+    private_subnet_id = module.vpc[0].private_subnet_id
+    ami_id            = module.vpc[0].ami_id
+    availability_zone = module.vpc[0].availability_zone
   }
 
   common_tags = {
@@ -44,10 +44,11 @@ module "network" {
   source = "./modules/network"
   count  = var.create_vpc ? 1 : 0
 
-  project_name      = var.project_name
-  environment       = var.environment
-  aws_region        = var.aws_region
-  availability_zone = var.availability_zone
+  project_name       = var.project_name
+  environment        = var.environment
+  aws_region         = var.aws_region
+  availability_zone  = var.availability_zone
+  enable_nat_gateway = var.enable_nat_gateway
 }
 
 # Data sources: look up existing VPC + subnets by tag
@@ -58,8 +59,8 @@ module "vpc" {
   environment = var.environment
 }
 
-# Bastion host — lives in the public subnet, reachable from the internet.
-# SSH from 0.0.0.0/0 is intentional: the bastion is the designated entry point.
+# Bastion host — lives in the public subnet.
+# No inbound SSH unless var.bastion_ssh_cidrs is set.
 # IAM role with AmazonSSMManagedInstanceCore enables Session Manager access.
 module "bastion" {
   source = "./modules/bastion"
@@ -70,6 +71,8 @@ module "bastion" {
   vpc_id           = local.vpc_data.vpc_id
   public_subnet_id = local.vpc_data.public_subnet_id
   tags             = local.common_tags
+
+  ssh_ingress_cidrs = var.bastion_ssh_cidrs
 }
 
 # Private VM — sits in the private subnet, SSH only from bastion.
@@ -87,4 +90,5 @@ module "vm" {
   root_volume_size         = 20
   root_volume_type         = "gp3"
   tags                     = local.common_tags
+  web_ingress_cidrs        = var.web_ingress_cidrs
 }

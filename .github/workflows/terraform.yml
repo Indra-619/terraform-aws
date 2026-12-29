@@ -38,12 +38,17 @@ jobs:
       - name: Terraform validate
         run: terraform validate
 
+      - name: Terraform test (mocked provider, no AWS access)
+        run: terraform test
+
       - name: TFLint
         uses: terraform-linters/setup-tflint@v4
         with:
           version: 0.54.0
 
       - name: TFLint init
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
         run: tflint --init --config .tflint.hcl
 
       - name: Run TFLint
@@ -64,7 +69,7 @@ jobs:
 
       # scan-type: config + scanners: terraform = IaC misconfiguration scan for Terraform HCL
       - name: Trivy IaC Scan (Terraform)
-        uses: aquasecurity/trivy-action@master
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           scan-type: 'config'
           scanners: 'misconfig'
@@ -72,7 +77,9 @@ jobs:
           format: 'sarif'
           output: 'trivy-results.sarif'
           severity: 'CRITICAL,HIGH'
-          skip-dirs: '.git,modules,docs,scripts'
+          limit-severities-for-sarif: true
+          exit-code: '1'
+          skip-dirs: '.git,docs,scripts'
 
       - name: Upload Trivy results to GitHub Security tab
         uses: github/codeql-action/upload-sarif@v4
@@ -87,7 +94,8 @@ jobs:
     name: Terraform Plan
     runs-on: ubuntu-latest
     needs: [quality, security]
-    if: github.event_name == 'pull_request'
+    # Set repository variable ENABLE_AWS_PLAN=true once the AWS_ROLE_ARN secret exists.
+    if: github.event_name == 'pull_request' && vars.ENABLE_AWS_PLAN == 'true'
     permissions:
       id-token: write
       contents: read
@@ -109,18 +117,13 @@ jobs:
       - name: Terraform init
         run: terraform init -upgrade
 
+      # The plan is not uploaded: artifacts of a public repo expose account details.
       - name: Terraform plan
-        run: terraform plan -var-file=terraform.tfvars.example -out=tfplan
+        run: terraform plan -input=false
         env:
-          TF_VAR_project_name: ${{ github.event.pull_request.title }}
-          TF_VAR_environment: pr-${{ github.event.number }}
-
-      - name: Upload plan artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: tfplan
-          path: tfplan
-          retention-days: 3
+          TF_VAR_project_name: ci-plan
+          TF_VAR_environment: ci
+          TF_VAR_create_vpc: "true"
 
   # -----------------------------------------
   # Job 4: Secrets scan
@@ -136,11 +139,8 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Detect-secrets scan
-        uses: trufflesecurity/trufflehog@main
+      - name: TruffleHog scan
+        uses: trufflesecurity/trufflehog@3dc82c45120c916f3c5bbc5d56f4a75bbb70cb47 # v3.101.0
         with:
-          path: ./
-          base: ${{ github.event.repository.default_branch }}
-          head: HEAD
-          flags: --only-verified
-        continue-on-error: true
+          version: 3.101.0
+          extra_args: --results=verified

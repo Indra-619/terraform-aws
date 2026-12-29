@@ -19,93 +19,95 @@
 
 ```
 .
-├── main.tf                 # Root module — wires network/vpc + bastion + vm
-├── backend.tf              # S3+DynamoDB backend skeleton (disabled by default)
-├── provider.tf             # AWS provider + default tags
-├── versions.tf             # Terraform and provider version constraints
-├── variables.tf            # Input variables
-├── outputs.tf              # Deployed resource outputs
-├── .gitignore
-├── README.md
-└── modules/
-    ├── network/            # Optional: creates a new VPC from scratch
-    ├── vpc/                # Data sources: looks up existing VPC by tag
-    ├── bastion/            # Bastion host in the public subnet
-    └── vm/                 # Private VM with bastion-based SSH
+├── main.tf                  # Root module: wires network/vpc + bastion + vm
+├── variables.tf             # Input variables
+├── outputs.tf               # Deployed resource outputs
+├── provider.tf              # AWS provider + default tags
+├── versions.tf              # Terraform and provider version constraints
+├── backend.tf               # S3 backend skeleton (commented out; state is local)
+├── terraform.tfvars.example # Copy to terraform.tfvars
+├── Makefile                 # Shortcuts for common commands
+├── setup.sh                 # First-time setup
+├── modules/
+│   ├── network/             # Creates a new VPC (create_vpc = true)
+│   ├── vpc/                 # Looks up an existing VPC by tag (create_vpc = false)
+│   ├── bastion/             # Bastion host in the public subnet
+│   └── vm/                  # Private VM with nginx
+├── tests/                   # terraform test with a mocked AWS provider
+├── scripts/                 # verify_build.ps1 (fmt + validate)
+└── docs/                    # Setup, testing, standards, contributing
 ```
 
 ## Quick start
 
-### 1 — Use an existing VPC (`create_vpc = false`, default)
-
-Tag your existing VPC and subnets before running:
-
-| Resource | Required tags |
-|---|---|
-| VPC | `Environment = <your-env>` |
-| Public subnet | `Environment = <your-env>`, `Network = public` |
-| Private subnet | `Environment = <your-env>`, `Network = private` |
-
-### 2 — Create a new VPC (`create_vpc = true`)
-
-```hcl
-create_vpc = true
-```
-
-No pre-existing infrastructure needed — the module creates everything.
-
-### 3 — Run Terraform
+You need Terraform and AWS credentials. See [docs/SETUP.md](docs/SETUP.md).
 
 ```bash
+cp terraform.tfvars.example terraform.tfvars   # then edit it
 terraform init
-terraform validate   # must pass before any apply
 terraform plan
 terraform apply
 ```
 
-### 4 — Connect
+Run `terraform destroy` when you are done, so you stop being billed.
 
-**Session Manager (recommended — no SSH key needed):**
+### Choose a VPC mode
+
+**New VPC** (`create_vpc = true`): no existing infrastructure needed. Also set `enable_nat_gateway = true` (billed by AWS), otherwise the private VM cannot install nginx or reach Session Manager.
+
+**Existing VPC** (`create_vpc = false`, the default):
+
+| Resource | Required |
+|---|---|
+| VPC | Tag `Environment = <your-env>`. Exactly one non-default VPC may match |
+| Public subnet | Tag `Network = public`, with a route to an Internet Gateway |
+| Private subnet | Tag `Network = private`, with outbound internet access (NAT) |
+
+If several subnets carry the same `Network` tag, one of them is picked; keep one of each.
+
+## Connect
+
+Session Manager needs no SSH key. It works in the AWS Console, or from the CLI with the [Session Manager plugin](https://docs.aws.amazon.com/systems-manager/latest/userguide/session-manager-working-with-install-plugin.html):
 
 ```bash
-aws ssm start-session --target <bastion-instance-id>
-aws ssm start-session --target <vm-instance-id>
+aws ssm start-session --target "$(terraform output -raw bastion_instance_id)"
+aws ssm start-session --target "$(terraform output -raw web_server_instance_id)"
 ```
 
-**SSH (optional):** set `bastion_ssh_cidrs` to your own IP. Each range must be /16 or narrower. Set `key_name` to an existing key pair, or use EC2 Instance Connect for the bastion.
+**SSH (optional):** set `bastion_ssh_cidrs` to your own IP (each range must be /16 or narrower) and `key_name` to an existing EC2 key pair. The VM accepts SSH only from the bastion.
 
-> A new VPC needs `enable_nat_gateway = true` (billed by AWS) for Session Manager on the private VM and for the nginx install.
-
-## Required variables
+## Variables
 
 | Variable | Description | Default |
 |---|---|---|
-| `project_name` | Project name — used in resource naming | _(no default)_ |
-| `environment` | Environment name (e.g. `dev`, `staging`) | _(no default)_ |
+| `project_name` | Project name, used in resource names | _(required)_ |
+| `environment` | Environment name (e.g. `dev`, `staging`) | _(required)_ |
 | `aws_region` | AWS region | `us-east-1` |
-| `create_vpc` | Create a new VPC? | `false` |
-| `availability_zone` | AZ suffix (e.g. `a` for `us-east-1a`) | `a` |
-| `bastion_ssh_cidrs` | CIDRs allowed to SSH to the bastion | `[]` |
-| `web_ingress_cidrs` | CIDRs allowed to reach HTTP/S on the VM | `[]` |
+| `availability_zone` | AZ suffix for a new VPC (e.g. `a` for `us-east-1a`) | `a` |
+| `create_vpc` | Create a new VPC | `false` |
 | `enable_nat_gateway` | NAT Gateway for the private subnet (new VPC only) | `false` |
+| `bastion_ssh_cidrs` | CIDRs allowed to SSH to the bastion | `[]` |
+| `web_ingress_cidrs` | CIDRs allowed to reach HTTP/HTTPS on the VM | `[]` |
 | `key_name` | Existing EC2 key pair for SSH | `null` |
+
+Instance types (`t3.micro`) and disk sizes are fixed in `main.tf` and the modules.
 
 ## Key security notes
 
 - **No open ports by default**: SSH to the bastion and HTTP/S to the VM need explicit CIDRs (`bastion_ssh_cidrs`, `web_ingress_cidrs`).
 - **IMDSv2 required** on both instances.
-- **VM has no public IP**: The private subnet has no IGW route.
-- **Session Manager**: IAM roles with `AmazonSSMManagedInstanceCore` let you access
-  instances via the AWS Console browser-based terminal, with no SSH key. On a new VPC the
-  private VM needs `enable_nat_gateway = true` for this.
+- **VM has no public IP**.
+- **Outbound traffic**: instances may reach ports 80 and 443 anywhere (packages and SSM endpoints).
 - **Root volumes encrypted**: All root volumes use `gp3` with encryption at rest.
 
 ## Production readiness checklist
 
-- [ ] Replace default `t3.micro` with an appropriate instance type
+- [ ] Change the `t3.micro` instance type in `main.tf`
 - [ ] Enable VPC Flow Logs on the created VPC
 - [ ] Enable `enable_nat_gateway` if the private subnet needs outbound internet access
 - [ ] Store secrets in AWS Secrets Manager or Parameter Store, not in user_data
 - [ ] Enable GuardDuty and Security Hub
 - [ ] Configure AWS Backup for root and data volumes
-- [ ] Replace local backend with S3+DynamoDB (see `backend.tf`)
+- [ ] Move state to an S3 backend (see `backend.tf`)
+- [ ] Pin the AMI: a new Ubuntu release currently replaces the instances on the next apply
+- [ ] Commit `.terraform.lock.hcl` (currently ignored)

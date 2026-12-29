@@ -1,57 +1,39 @@
 # 🙌 Contributing Guide
 
-We welcome contributions to improve this infrastructure! Please follow these guidelines to ensure a smooth collaboration process.
+## 🌿 Branches
 
-## 🌿 Branching Strategy
+Work on a branch and open a pull request against `main`.
 
-We follow the **Git Flow** basic principles:
+| Branch | Purpose |
+|---|---|
+| `feature/*` | New infrastructure features |
+| `fix/*` | Bug fixes |
+| `docs/*`, `chore/*` | Documentation and maintenance |
 
-| Branch | Purpose | Protected? |
-|--------|---------|------------|
-| `main` | Production-ready code. | ✅ Yes |
-| `feature/*` | New infrastructure features (e.g., `feature/add-rds`). | ❌ No |
-| `fix/*` | Bug fixes (e.g., `fix/security-group-rule`). | ❌ No |
-| `chore/*` | Maintenance, docs, upgrades (e.g., `chore/update-readme`). | ❌ No |
+## 🛠️ Workflow
 
-## 🛠️ Development Workflow
+1. Fork and clone the repository.
+2. Create a branch, e.g. `git switch -c feature/add-rds`.
+3. Make your changes.
+4. Run the checks in [TESTING.md](TESTING.md): `terraform fmt -recursive`, `terraform validate`, `terraform test`.
+5. Run `terraform plan` against a test account if you have one.
 
-1.  **Fork & Clone**: Fork the repo and clone it locally.
-2.  **Create Branch**: `git checkout -b feature/my-new-feature`
-3.  **Make Changes**: Edit the Terraform code.
-4.  **Format**: Always run `terraform fmt -recursive` to ensure style consistency.
-5.  **Validate**: Run `terraform validate` to check for syntax errors.
-6.  **Plan**: Run `terraform plan` to ensure your changes result in the expected infrastructure updates.
+## 📝 Commit messages
 
-## 📝 Commit Messages
+[Conventional Commits](https://www.conventionalcommits.org/):
 
-We use [Conventional Commits](https://www.conventionalcommits.org/) to automate changelogs and semantic versioning.
-
-**Structure:**
 ```text
 <type>(<scope>): <short summary>
-
-<detailed description>
-
-<footer>
 ```
 
-**Examples:**
-- `feat(vpc): add private subnets for database`
-- `fix(ec2): update instance type to t3.medium`
-- `docs(readme): fix typo in setup instructions`
+Examples: `feat(vpc): add database subnets`, `fix(vm): require IMDSv2`, `docs: update setup guide`.
 
-## 🔍 Pre-Commit Hooks (Optional but Recommended)
+## 🔍 Pre-commit
 
-We recommend using [pre-commit](https://pre-commit.com/) to automatically check your code before committing.
+`.pre-commit-config.yaml` does not work as committed (it references a hook and a var file that do not exist). Run the checks above by hand until it is fixed.
 
-1. Install `pre-commit`.
-2. Run `pre-commit install`.
+## 🚀 Pull requests
 
-This will automatically run `terraform fmt` and `tflint` (if installed) on your changes.
-
-## 🚀 Pull Request Process
-
-1.  Push your branch to your fork.
-2.  Open a Pull Request (PR) against `main`.
-3.  Fill out the PR template describing your changes.
-4.  Wait for review and address any feedback.
+1. Push your branch and open a PR against `main`.
+2. Fill in the PR template.
+3. Wait for CI and review, then address feedback.

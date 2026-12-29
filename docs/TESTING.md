@@ -1,44 +1,38 @@
 # 🧪 Testing Guide
 
-This document outlines the testing strategy for the Terraform AWS project. We aim to catch errors early in the development cycle using static analysis and validation tools.
+None of these checks create AWS resources.
 
-## 🛡️ Types of Tests
+| Check | Command | What it catches |
+|---|---|---|
+| Format | `terraform fmt -recursive -check` | Style |
+| Validate | `terraform validate` | Syntax and internal consistency |
+| Plan tests | `terraform test` | Errors that only appear at plan time, using a mocked AWS provider (Terraform 1.7+) |
+| Lint | `tflint --init && tflint` | Provider-specific mistakes (optional locally) |
+| Security | `trivy config .` | Misconfigurations (optional locally) |
 
-We use the following types of tests:
+Run `terraform init -backend=false` first. Note that `make test` runs `fmt`, `validate` and a real `plan`; it does not run `terraform test`.
 
-1.  **Formatting Checks (`terraform fmt`)**: Ensures the code follows a consistent style.
-2.  **Validation (`terraform validate`)**: Checks for syntax errors and internal consistency.
-3.  **Linting (`tflint`)**: (Optional) Checks for best practices and potential errors.
+On Windows, `./scripts/verify_build.ps1` runs the format and validate checks.
 
-## 🏃 Running Tests
+The mocked tests do not check the rules of the real AWS API. Only an `apply` in a test account does that.
 
-### 1. Static Analysis (Local)
+## 🤖 CI (`.github/workflows/terraform.yml`)
 
-We provide a PowerShell script to run the essential checks easily.
+- **Format & Validate:** fmt, init, validate, `terraform test`, TFLint.
+- **Security Scan:** Trivy; fails on CRITICAL or HIGH findings.
+- **Secrets Scan:** TruffleHog.
+- **Terraform Plan:** real plan on pull requests, skipped unless the repository variable `ENABLE_AWS_PLAN` is `true` and the `AWS_ROLE_ARN` secret exists.
 
-**Prerequisites:**
-- Terraform must be installed.
-- PowerShell (Core or Windows PowerShell).
+## 🔎 After `apply`
 
-**Command:**
-```powershell
-./scripts/verify_build.ps1
-```
+- Both instances show as online in Session Manager.
+- On the VM, `systemctl is-active nginx` prints `active`.
+- Security groups have no inbound rule you did not ask for.
+- Root volumes are encrypted.
 
-**What it does:**
-- Runs `terraform fmt -recursive -check` to detect unformatted files.
-- Runs `terraform validate` to ensure configuration validity.
+## 🐛 Troubleshooting
 
-### 2. Manual Verification
-
-After deployment, verify the infrastructure by checking:
-
-- **EC2 Dashboard**: Instance is running with the correct name and tags.
-- **Security Groups**: Rules are correctly applied (e.g., SSH allowed).
-- **Volumes**: Root volume is encrypted.
-
-## 🐛 Troubleshooting Common Issues
-
-- **`Active Configuration has no backend`**: Run `terraform init` to initialize the backend.
-- **`Missing required argument`**: Check `variables.tf` and ensure all required variables are set in `terraform.tfvars` or command line.
-- **`Error acquiring the state lock`**: If a previous run crashed, you might need to force unlock (use with caution).
+- **`no matching EC2 VPC found`:** tag your VPC, or set `create_vpc = true`.
+- **`Invalid index` in `modules/vpc`:** a subnet tagged `Network = public` or `private` is missing.
+- **nginx missing on the VM:** the private subnet has no outbound access. Enable the NAT Gateway, then replace the instance: `terraform apply -replace=module.vm.aws_instance.this`.
+- **`Error acquiring the state lock`** (remote backend only): use `force-unlock` only when no other run is active.

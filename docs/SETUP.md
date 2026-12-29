@@ -1,74 +1,42 @@
 # 🛠️ Setup Guide
 
-This guide will help you set up your development environment for managing AWS infrastructure with Terraform.
-
 ## 📋 Prerequisites
 
-Ensure you have the following tools installed on your system:
+- **Terraform** 1.7 or newer is recommended. `versions.tf` allows 1.0, but `terraform test` needs 1.7. CI uses 1.10.0.
+  With [tfenv](https://github.com/tfutils/tfenv): `tfenv install latest && tfenv use latest`.
+- **AWS CLI v2** to authenticate and use Session Manager: [install guide](https://docs.aws.amazon.com/cli/latest/userguide/install-cliv2.html).
 
-### 1. Terraform
-We recommend using [tfenv](https://github.com/tfutils/tfenv) to manage Terraform versions.
+## ⚙️ Configure AWS credentials
 
-**Installation (via Homebrew/Linuxbrew):**
+Prefer short-lived credentials (IAM Identity Center):
+
 ```bash
-brew install tfenv
-tfenv install min-required
-tfenv use min-required
+aws configure sso --profile my-project
+export AWS_PROFILE=my-project
 ```
 
-Or install manually from [Terraform Downloads](https://www.terraform.io/downloads.html).
+With an access key instead, run `aws configure --profile my-project`. Never commit keys.
 
-### 2. AWS CLI (Version 2)
-The AWS Command Line Interface is required for authentication.
+## 🚀 First run
 
-- [Install AWS CLI v2](https://docs.aws.amazon.com/cli/latest/userguide/install-cliv2.html)
-
-Verify installation:
 ```bash
-aws --version
-```
-
-## ⚙️ Configuration
-
-### 1. Configure AWS Credentials
-It is best practice to use AWS Profiles or Environment Variables.
-
-**Option A: AWS Profile (Recommended)**
-Run the configuration wizard:
-```bash
-aws configure --profile my-project
-```
-- **Access Key ID**: Your access key.
-- **Secret Access Key**: Your secret key.
-- **Region**: Purpose-built region (e.g., `us-east-1`, `ap-southeast-1`).
-- **Output**: `json`.
-
-**Option B: Environment Variables**
-```bash
-export AWS_ACCESS_KEY_ID="anaccesskey"
-export AWS_SECRET_ACCESS_KEY="asecretkey"
-export AWS_DEFAULT_REGION="us-east-1"
-```
-
-### 2. Initialize the Project
-
-Clone the repository and enter the directory:
-```bash
-git clone <repository-url>
+git clone https://github.com/Indra-619/terraform-aws.git
 cd terraform-aws
+./setup.sh
 ```
 
-Initialize Terraform to download providers:
-```bash
-terraform init
-```
+`setup.sh` formats, initialises and validates the code, then creates `terraform.tfvars` from the example. Edit that file: set `project_name` and `environment`, and choose a VPC mode (see the [README](../README.md#choose-a-vpc-mode)).
 
-## ✅ Verification
-
-Run a plan to ensure Terraform can authenticate and read the state (if any).
+## ✅ Verify
 
 ```bash
 terraform plan
 ```
 
-If successful, you will see output indicating that the infrastructure is up-to-date or showing proposed changes.
+With the default `create_vpc = false`, the plan fails until a VPC and subnets with the required tags exist.
+
+## 🧰 Makefile
+
+`make plan` and `make apply` read `terraform.tfvars`.
+
+> **Warning:** `make clean` deletes local `*.tfstate` files. State is local by default, so Terraform would lose track of deployed resources. Run `terraform destroy` first.
